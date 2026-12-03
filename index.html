@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Papan Surat Ulang Tahun</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #fff7f0;
+      color: #2b2118;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    h1 { margin-bottom: 6px; }
+    .sub { color: #6c584c; margin-top: 0; }
+    .form-box {
+      background: #ffffff;
+      border: 1px solid #edd9cc;
+      border-radius: 16px;
+      padding: 18px;
+      margin: 22px 0 28px;
+      box-shadow: 0 4px 14px rgba(43, 33, 24, 0.05);
+    }
+    .form-box h3 { margin-top: 0; }
+    input, textarea, select, button {
+      width: 100%;
+      margin-top: 8px;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid #d9c3b5;
+      font-family: inherit;
+      font-size: 15px;
+    }
+    textarea { 
+        max-width: 100%; 
+        resize: vertical;
+        overflow-wrap: anywhere;
+     }
+    button {
+      background: #e05a47;
+      color: #fff;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      margin-top: 12px;
+    }
+    button:hover { opacity: 0.93; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .card:hover { transform: translateY(-2px); }
+    .from { font-weight: 700; font-size: 16px; }
+    .hint { font-size: 12px; opacity: 0.75; margin-top: 6px; }
+    .pesan { 
+        display: none; 
+        max-width: 100%;
+        margin-top: 10px; 
+        line-height: 1.5; 
+        white-space: pre-line; 
+        overflow-wrap: anywhere;
+    }
+    .card.terbuka .pesan { display: block; }
+    .card.terbuka .hint { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Selamat Ulang Tahun!</h1>
+  <p class="sub">Kumpulan surat dan doa dari teman-teman. Klik kartu untuk membukanya.</p>
+
+  <div class="form-box">
+    <h3>Tulis Ucapanmu</h3>
+    <input id="nama" type="text" placeholder="Nama kamu" />
+    <select id="warna">
+      <option value="#ffe4d6">Krem Persik</option>
+      <option value="#e2f0cb">Hijau Sage</option>
+      <option value="#dce8f8">Biru Langit</option>
+      <option value="#fff0c2">Kuning Lembut</option>
+    </select>
+    <textarea id="pesan" rows="4" placeholder="Tulis pesan ulang tahun di sini..."></textarea>
+    <button id="btnKirim" type="button">Kirim Surat</button>
+  </div>
+
+  <div id="daftarSurat" class="grid">Memuat surat...</div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    // ▼ GANTI SELURUH BLOK firebaseConfig INI DENGAN MILIKMU DARI FIREBASE ▼
+    const firebaseConfig = {
+  apiKey: "AIzaSyDDR3OiFIs-vWZdp7iFImvchFw0oHRdtAE",
+  authDomain: "surat-ultah.firebaseapp.com",
+  projectId: "surat-ultah",
+  storageBucket: "surat-ultah.firebasestorage.app",
+  messagingSenderId: "101555349256",
+  appId: "1:101555349256:web:3ac932a123484e97142ebd",
+  measurementId: "G-FER0C3X03D"
+};
+    // ▲ SAMPAI SINI ▲
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const suratRef = collection(db, "ucapan_ultah");
+    const params = new URLSearchParams(window.location.search);
+const isModeTulis = params.get("mode") === "tulis";
+const formBox = document.querySelector(".form-box");
+const daftarSurat = document.getElementById("daftarSurat");
+
+// Sembunyikan form jika bukan mode tulis (cocok untuk link penerima ulang tahun)
+if (formBox) {
+  formBox.style.display = isModeTulis ? "block" : "none";
+}
+
+// Saat mode tulis, sembunyikan daftar surat agar teman fokus mengisi pesan
+if (daftarSurat && isModeTulis) {
+  daftarSurat.style.display = "none";
+}
+
+    const btnKirim = document.getElementById("btnKirim");
+    btnKirim.addEventListener("click", async () => {
+      const namaEl = document.getElementById("nama");
+      const pesanEl = document.getElementById("pesan");
+      const warnaEl = document.getElementById("warna");
+
+      const nama = namaEl.value.trim();
+      const pesan = pesanEl.value.trim();
+      const warna = warnaEl.value;
+
+      if (!nama || !pesan) {
+        alert("Isi nama dan pesan dulu ya!");
+        return;
+      }
+
+      btnKirim.disabled = true;
+      btnKirim.textContent = "Mengirim...";
+
+      try {
+        await addDoc(suratRef, {
+          nama,
+          pesan,
+          warna,
+          waktu: serverTimestamp()
+        });
+        namaEl.value = "";
+        pesanEl.value = "";
+        alert("Surat berhasil terkirim!");
+      } catch (err) {
+        console.error(err);
+        alert("Gagal mengirim surat. Cek konfigurasi Firebase dan Firestore Rules.");
+      } finally {
+        btnKirim.disabled = false;
+        btnKirim.textContent = "Kirim Surat";
+      }
+    });
+
+    const q = query(suratRef, orderBy("waktu", "asc"));
+    onSnapshot(q, (snapshot) => {
+      const wadah = document.getElementById("daftarSurat");
+      wadah.innerHTML = "";
+
+      if (snapshot.empty) {
+        wadah.innerHTML = "<p>Belum ada surat masuk. Jadilah yang pertama menulis!</p>";
+        return;
+      }
+
+      snapshot.forEach((doc) => {
+        const d = doc.data();
+        const card = document.createElement("div");
+        card.className = "card";
+        card.style.background = d.warna || "#ffe4d6";
+
+        const fromDiv = document.createElement("div");
+        fromDiv.className = "from";
+        fromDiv.textContent = `Dari: ${d.nama || "Anonim"}`;
+
+        const hintDiv = document.createElement("div");
+        hintDiv.className = "hint";
+        hintDiv.textContent = "Klik untuk membuka surat";
+
+        const pesanDiv = document.createElement("div");
+        pesanDiv.className = "pesan";
+        pesanDiv.textContent = d.pesan || "";
+
+        card.append(fromDiv, hintDiv, pesanDiv);
+        card.addEventListener("click", () => card.classList.toggle("terbuka"));
+        wadah.appendChild(card);
+      });
+    }, (err) => {
+      console.error(err);
+      document.getElementById("daftarSurat").innerHTML =
+        "<p>Gagal memuat data. Pastikan Firestore Database sudah dibuat dan rules mengizinkan baca/tulis.</p>";
+    });
+  </script>
+</body>
+</html>
